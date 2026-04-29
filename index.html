@@ -9,32 +9,32 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #080b12;
-  --s1: #0d1121;
-  --s2: #111827;
-  --s3: #1a2235;
-  --border: #1e2d47;
-  --border2: #253553;
+  --bg: #f6f8fb;
+  --s1: #ffffff;
+  --s2: #f1f5f9;
+  --s3: #e2e8f0;
+  --border: #e2e8f0;
+  --border2: #cbd5e1;
   --blue: #2563eb;
   --blue-l: #3b82f6;
   --cyan: #06b6d4;
-  --green: #10b981;
-  --amber: #f59e0b;
-  --red: #ef4444;
-  --purple: #8b5cf6;
-  --text: #f1f5f9;
-  --dim: #94a3b8;
-  --muted: #475569;
-  --glow-blue: rgba(37,99,235,0.15);
+  --green: #059669;
+  --amber: #d97706;
+  --red: #dc2626;
+  --purple: #7c3aed;
+  --text: #0f172a;
+  --dim: #334155;
+  --muted: #64748b;
+  --glow-blue: rgba(37,99,235,0.10);
 }
 * { margin:0; padding:0; box-sizing:border-box; }
 html { scroll-behavior: smooth; }
-body { font-family: 'Syne', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+body { font-family: 'Syne', sans-serif; background: linear-gradient(to bottom, #f8fafc, #eef2f7); color: var(--text); min-height: 100vh; }
 
 /* NAV */
 nav {
   position: sticky; top: 0; z-index: 200;
-  background: rgba(8,11,18,0.92);
+  background: rgba(255,255,255,0.92);
   backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--border);
   display: flex; align-items: center; justify-content: space-between;
@@ -253,6 +253,18 @@ nav {
   .kpi-grid{grid-template-columns:repeat(3,1fr);}
   .charts2,.top-grid,.table2{grid-template-columns:1fr;}
 }
+
+/* LIGHT THEME POLISH */
+.card, .kpi, .rank-card, .upload-log { box-shadow: 0 8px 22px rgba(15,23,42,0.06); }
+.nav-icon { color: #ffffff; }
+.nav-tab.active { color: var(--blue); background: rgba(37,99,235,.10); }
+.bld-btn.active, .upload-btn, .pag-btn.cur { color: #ffffff; }
+.rack-table thead, .log-table thead { background: var(--s1); }
+.rank-item:hover, .dtable tbody tr:hover, .rack-table tbody tr:hover, .log-table tbody tr:hover { background: #f8fafc; }
+.upload-zone { background: rgba(37,99,235,.04); }
+.upload-zone:hover, .upload-zone.drag { background: rgba(37,99,235,.08); }
+.card-badge, .pill { color: var(--dim); }
+(max-width:760px){ nav{height:auto; padding:12px; flex-wrap:wrap; gap:10px;} .nav-tabs{order:3; width:100%; overflow-x:auto;} .nav-right{width:100%; justify-content:space-between; overflow-x:auto;} .page{padding:16px;} .kpi-grid{grid-template-columns:1fr;} }
 </style>
 </head>
 <body>
