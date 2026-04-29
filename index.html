@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Count Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080b12;
+  --s1: #0d1121;
+  --s2: #111827;
+  --s3: #1a2235;
+  --border: #1e2d47;
+  --border2: #253553;
+  --blue: #2563eb;
+  --blue-l: #3b82f6;
+  --cyan: #06b6d4;
+  --green: #10b981;
+  --amber: #f59e0b;
+  --red: #ef4444;
+  --purple: #8b5cf6;
+  --text: #f1f5f9;
+  --dim: #94a3b8;
+  --muted: #475569;
+  --glow-blue: rgba(37,99,235,0.15);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
+body { font-family: 'Syne', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* NAV */
+nav {
+  position: sticky; top: 0; z-index: 200;
+  background: rgba(8,11,18,0.92);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 28px; height: 56px;
+}
+.nav-brand { display: flex; align-items: center; gap: 10px; }
+.nav-icon {
+  width: 32px; height: 32px; border-radius: 7px;
+  background: linear-gradient(135deg, var(--blue), var(--cyan));
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.nav-title { font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+.nav-sub { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); margin-left: 6px; }
+
+.nav-tabs { display: flex; gap: 2px; }
+.nav-tab {
+  font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 600;
+  padding: 6px 16px; border-radius: 6px; cursor: pointer; border: none;
+  background: transparent; color: var(--muted); transition: all .15s; letter-spacing: 0.3px;
+}
+.nav-tab:hover { color: var(--text); background: var(--s2); }
+.nav-tab.active { color: var(--blue-l); background: rgba(59,130,246,.1); }
+
+.nav-right { display: flex; align-items: center; gap: 10px; }
+
+/* UPLOAD BUTTON */
+.upload-btn {
+  font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 700;
+  padding: 7px 16px; border-radius: 7px; cursor: pointer; border: none;
+  background: var(--blue); color: #fff; display: flex; align-items: center; gap: 7px;
+  transition: all .15s; letter-spacing: 0.2px;
+}
+.upload-btn:hover { background: #1d4ed8; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(37,99,235,.4); }
+.upload-btn svg { width: 14px; height: 14px; }
+
+.bld-filters { display: flex; gap: 4px; }
+.bld-btn {
+  font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500;
+  padding: 5px 12px; border-radius: 5px; cursor: pointer; border: 1px solid var(--border);
+  background: transparent; color: var(--muted); transition: all .15s;
+}
+.bld-btn:hover { border-color: var(--blue-l); color: var(--blue-l); }
+.bld-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* PAGES */
+.page { display: none; padding: 24px 28px; max-width: 1600px; margin: 0 auto; }
+.page.active { display: block; }
+
+/* SECTION TITLES */
+.section-label {
+  font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted);
+  margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+}
+.section-label::after { content:''; flex:1; height:1px; background: var(--border); }
+
+/* KPI GRID */
+.kpi-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; margin-bottom: 20px; }
+.kpi {
+  background: var(--s1); border: 1px solid var(--border); border-radius: 10px;
+  padding: 18px; position: relative; overflow: hidden; transition: border-color .2s;
+}
+.kpi:hover { border-color: var(--border2); }
+.kpi-label { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin-bottom: 10px; }
+.kpi-val { font-family: 'IBM Plex Mono', monospace; font-size: 26px; font-weight: 600; line-height: 1; margin-bottom: 4px; }
+.kpi-note { font-size: 11px; color: var(--muted); }
+.kpi-glow { position: absolute; bottom: -20px; right: -20px; width: 70px; height: 70px; border-radius: 50%; opacity: .25; filter: blur(20px); }
+
+/* CARDS */
+.card { background: var(--s1); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.card-title { font-size: 12px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: 0.5px; }
+.card-badge { font-family: 'IBM Plex Mono', monospace; font-size: 10px; padding: 3px 8px; border-radius: 4px; background: var(--s3); border: 1px solid var(--border); color: var(--muted); }
+
+/* CHARTS */
+.charts2 { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 20px; }
+.charts3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+
+/* TOP RANKINGS */
+.top-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.rank-card { background: var(--s1); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.rank-head { padding: 16px 18px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.rank-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--dim); }
+.expand-btn { font-family: 'IBM Plex Mono', monospace; font-size: 10px; background: none; border: 1px solid var(--border); color: var(--muted); padding: 3px 9px; border-radius: 4px; cursor: pointer; transition: all .15s; }
+.expand-btn:hover { border-color: var(--blue-l); color: var(--blue-l); }
+.rank-list { padding: 10px 0; }
+.rank-item {
+  display: flex; align-items: center; gap: 12px; padding: 9px 18px;
+  transition: background .1s; border-bottom: 1px solid rgba(30,45,71,.4);
+}
+.rank-item:last-child { border-bottom: none; }
+.rank-item:hover { background: var(--s2); }
+.rank-num { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; width: 22px; text-align: center; }
+.rank-num.gold { color: #f59e0b; }
+.rank-num.silver { color: #94a3b8; }
+.rank-num.bronze { color: #cd7f32; }
+.rank-num.other { color: var(--muted); }
+.rank-avatar { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; }
+.rank-info { flex: 1; min-width: 0; }
+.rank-name { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-meta { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 1px; }
+.rank-score { text-align: right; }
+.rank-val { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; }
+.rank-bar-wrap { margin-top: 3px; width: 60px; height: 3px; background: var(--s3); border-radius: 2px; overflow: hidden; }
+.rank-bar-fill { height: 100%; border-radius: 2px; }
+
+/* EMP / BLD TABLE */
+.table2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.dtable { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dtable thead th { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+.dtable tbody tr { border-bottom: 1px solid rgba(30,45,71,.4); transition: background .1s; }
+.dtable tbody tr:hover { background: var(--s2); }
+.dtable tbody tr:last-child { border-bottom: none; }
+.dtable td { padding: 10px 10px; color: var(--dim); }
+.dtable td.primary { color: var(--text); font-weight: 600; }
+.mono { font-family: 'IBM Plex Mono', monospace; }
+
+/* ACC BAR */
+.abar { display: flex; align-items: center; gap: 7px; }
+.abar-bg { flex: 1; height: 4px; background: var(--s3); border-radius: 2px; overflow: hidden; }
+.abar-fill { height: 100%; border-radius: 2px; }
+.abar-txt { font-family: 'IBM Plex Mono', monospace; font-size: 11px; min-width: 42px; text-align: right; }
+
+/* RACK VIEW */
+.rack-controls { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.rack-search { font-family: 'Syne', sans-serif; font-size: 12px; background: var(--s2); border: 1px solid var(--border); color: var(--text); padding: 7px 14px; border-radius: 7px; outline: none; transition: border-color .2s; flex: 1; min-width: 180px; }
+.rack-search:focus { border-color: var(--blue-l); }
+.rack-search::placeholder { color: var(--muted); }
+.sel { font-family: 'Syne', sans-serif; font-size: 12px; background: var(--s2); border: 1px solid var(--border); color: var(--dim); padding: 7px 12px; border-radius: 7px; outline: none; cursor: pointer; }
+
+/* RACK TABLE */
+.rack-table-wrap { overflow-x: auto; max-height: 500px; overflow-y: auto; }
+.rack-table-wrap::-webkit-scrollbar { width: 3px; height: 3px; }
+.rack-table-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+.rack-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.rack-table thead { position: sticky; top: 0; background: var(--s1); z-index: 2; }
+.rack-table thead th { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap; user-select: none; }
+.rack-table thead th:hover { color: var(--blue-l); }
+.rack-table tbody tr { border-bottom: 1px solid rgba(30,45,71,.35); transition: background .1s; }
+.rack-table tbody tr:hover { background: var(--s2); }
+.rack-table td { padding: 9px 12px; color: var(--dim); white-space: nowrap; }
+.rack-table td.primary { color: var(--text); font-weight: 600; }
+
+/* PILL */
+.pill { padding: 2px 9px; border-radius: 99px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 500; }
+.pill-high { background: rgba(16,185,129,.12); color: #10b981; }
+.pill-mid  { background: rgba(245,158,11,.12); color: #f59e0b; }
+.pill-low  { background: rgba(239,68,68,.12);  color: #ef4444; }
+
+/* FULL LOG TABLE */
+.log-controls { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.log-search { font-family: 'Syne', sans-serif; font-size: 12px; background: var(--s2); border: 1px solid var(--border); color: var(--text); padding: 7px 14px; border-radius: 7px; outline: none; flex: 1; min-width: 200px; transition: border-color .2s; }
+.log-search:focus { border-color: var(--blue-l); }
+.log-search::placeholder { color: var(--muted); }
+.log-table-wrap { overflow-x: auto; max-height: 480px; overflow-y: auto; }
+.log-table-wrap::-webkit-scrollbar { width: 3px; height: 3px; }
+.log-table-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+.log-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.log-table thead { position: sticky; top: 0; background: var(--s1); z-index: 2; }
+.log-table thead th { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap; user-select: none; }
+.log-table thead th:hover { color: var(--blue-l); }
+.log-table tbody tr { border-bottom: 1px solid rgba(30,45,71,.3); transition: background .1s; }
+.log-table tbody tr:hover { background: var(--s2); }
+.log-table td { padding: 8px 10px; color: var(--dim); white-space: nowrap; }
+
+/* PAGINATION */
+.pag { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.pag-info { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); }
+.pag-ctrl { display: flex; gap: 4px; }
+.pag-btn { font-family: 'IBM Plex Mono', monospace; font-size: 11px; background: var(--s2); border: 1px solid var(--border); color: var(--dim); padding: 4px 9px; border-radius: 5px; cursor: pointer; transition: all .15s; }
+.pag-btn:hover:not(:disabled) { border-color: var(--blue-l); color: var(--blue-l); }
+.pag-btn:disabled { opacity: .35; cursor: default; }
+.pag-btn.cur { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* UPLOAD ZONE */
+.upload-zone {
+  border: 2px dashed var(--border2); border-radius: 12px;
+  padding: 48px 24px; text-align: center; cursor: pointer;
+  transition: all .2s; margin-bottom: 24px;
+  background: rgba(37,99,235,.02);
+}
+.upload-zone:hover, .upload-zone.drag { border-color: var(--blue); background: rgba(37,99,235,.06); }
+.upload-icon { font-size: 36px; margin-bottom: 14px; }
+.upload-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+.upload-sub { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+.upload-pick { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 700; background: var(--blue); color: #fff; border: none; padding: 9px 20px; border-radius: 7px; cursor: pointer; }
+#fileInput { display: none; }
+
+.upload-log { background: var(--s1); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+.upload-log-title { font-size: 12px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px; }
+.upload-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.upload-item:last-child { border-bottom: none; }
+.upload-file-icon { font-size: 20px; }
+.upload-file-info { flex: 1; }
+.upload-file-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.upload-file-meta { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 2px; }
+.upload-file-status { font-family: 'IBM Plex Mono', monospace; font-size: 10px; }
+.status-ok { color: var(--green); }
+.status-err { color: var(--red); }
+
+/* DOT */
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; flex-shrink: 0; }
+.emp-av { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 5px; font-size: 9px; font-weight: 700; margin-right: 7px; vertical-align: middle; flex-shrink: 0; }
+
+/* TOAST */
+#toast {
+  position: fixed; bottom: 24px; right: 24px; z-index: 999;
+  background: var(--green); color: #fff; font-size: 13px; font-weight: 600;
+  padding: 12px 20px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  transform: translateY(80px); opacity: 0; transition: all .3s;
+}
+#toast.show { transform: translateY(0); opacity: 1; }
+#toast.err { background: var(--red); }
+
+@media(max-width:1100px){
+  .kpi-grid{grid-template-columns:repeat(3,1fr);}
+  .charts2,.top-grid,.table2{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">
+    <div class="nav-icon">📦</div>
+    <div class="nav-title">StockCount</div>
+    <span class="nav-sub" id="navSub">Feb–Mar 2025</span>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="goPage('overview',this)">Overview</button>
+    <button class="nav-tab" onclick="goPage('rankings',this)">Rankings</button>
+    <button class="nav-tab" onclick="goPage('racks',this)">Racks</button>
+    <button class="nav-tab" onclick="goPage('log',this)">Full Log</button>
+    <button class="nav-tab" onclick="goPage('upload',this)">Upload Data</button>
+  </div>
+  <div class="nav-right">
+    <div class="bld-filters">
+      <button class="bld-btn active" onclick="setBld('all',this)">All</button>
+      <button class="bld-btn" onclick="setBld('SV1',this)">SV1</button>
+      <button class="bld-btn" onclick="setBld('SV2',this)">SV2</button>
+      <button class="bld-btn" onclick="setBld('L1',this)">L1</button>
+      <button class="bld-btn" onclick="setBld('L2',this)">L2</button>
+    </div>
+    <button class="upload-btn" onclick="goPage('upload',document.querySelectorAll('.nav-tab')[4])">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Upload Excel
+    </button>
+  </div>
+</nav>
+
+<!-- ===== OVERVIEW PAGE ===== -->
+<div class="page active" id="page-overview">
+  <div class="section-label">Key Metrics</div>
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Total Counts</div>
+      <div class="kpi-val" id="kTot" style="color:var(--blue-l)">—</div>
+      <div class="kpi-note">Log entries</div>
+      <div class="kpi-glow" style="background:var(--blue)"></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg Accuracy</div>
+      <div class="kpi-val" id="kAcc" style="color:var(--green)">—</div>
+      <div class="kpi-note">Overall rate</div>
+      <div class="kpi-glow" style="background:var(--green)"></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">LPs Reported</div>
+      <div class="kpi-val" id="kRep" style="color:var(--text)">—</div>
+      <div class="kpi-note">License plates</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">LPs Counted</div>
+      <div class="kpi-val" id="kCnt" style="color:var(--text)">—</div>
+      <div class="kpi-note">Actually found</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Unaccounted</div>
+      <div class="kpi-val" id="kUnac" style="color:var(--amber)">—</div>
+      <div class="kpi-note" id="kUnacPct">—</div>
+      <div class="kpi-glow" style="background:var(--amber)"></div>
+    </div>
+  </div>
+
+  <div class="charts2">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Accuracy % by Date</span>
+        <span class="card-badge" id="lineLabel">— days</span>
+      </div>
+      <div style="height:220px"><canvas id="lineChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">LPs by Building</span></div>
+      <div style="height:220px"><canvas id="doughChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="table2">
+    <div class="card">
+      <div class="card-head"><span class="card-title">Employee Performance</span></div>
+      <table class="dtable"><thead><tr><th>Employee</th><th>Counts</th><th>Accuracy</th><th>Unac.</th></tr></thead>
+      <tbody id="empTb"></tbody></table>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Building Summary</span></div>
+      <table class="dtable"><thead><tr><th>Building</th><th>Counts</th><th>LPs Reported</th><th>Accuracy</th></tr></thead>
+      <tbody id="bldTb"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== RANKINGS PAGE ===== -->
+<div class="page" id="page-rankings">
+  <div class="section-label">Top Performers</div>
+  <div class="top-grid">
+    <!-- Best Employees -->
+    <div class="rank-card">
+      <div class="rank-head">
+        <span class="rank-title">🏆 Best Employees</span>
+        <button class="expand-btn" id="empExpandBtn" onclick="toggleExpand('emp')">Show All</button>
+      </div>
+      <div class="rank-list" id="empRankList"></div>
+    </div>
+    <!-- Best Buildings -->
+    <div class="rank-card">
+      <div class="rank-head">
+        <span class="rank-title">🏗️ Best Buildings</span>
+        <button class="expand-btn" id="bldExpandBtn" onclick="toggleExpand('bld')">Show All</button>
+      </div>
+      <div class="rank-list" id="bldRankList"></div>
+    </div>
+    <!-- Best Racks -->
+    <div class="rank-card">
+      <div class="rank-head">
+        <span class="rank-title">📍 Best Racks</span>
+        <button class="expand-btn" id="rackExpandBtn" onclick="toggleExpand('rack')">Show All</button>
+      </div>
+      <div class="rank-list" id="rackRankList"></div>
+    </div>
+  </div>
+
+  <div class="section-label">Needs Attention</div>
+  <div class="top-grid">
+    <div class="rank-card">
+      <div class="rank-head">
+        <span class="rank-title">⚠️ Employees — Lowest</span>
+        <button class="expand-btn" id="empBotBtn" onclick="toggleExpand('empBot')">Show All</button>
+      </div>
+      <div class="rank-list" id="empBotList"></div>
+    </div>
+    <div class="rank-card">
+      <div class="rank-head">
+        <span class="rank-title">⚠️ Buildings — Lowest</span>
+        <button class="expand-btn" id="bldBotBtn" onclick="toggleExpand('bldBot')">Show All</button>
+      </div>
+      <div class="rank-list" id="bldBotList"></div>
+    </div>
+    <div class="rank-card">
+      <div class="rank-head">
+        <span class="rank-title">⚠️ Racks — Lowest</span>
+        <button class="expand-btn" id="rackBotBtn" onclick="toggleExpand('rackBot')">Show All</button>
+      </div>
+      <div class="rank-list" id="rackBotList"></div>
+    </div>
+  </div>
+
+  <div class="section-label">Performance Chart</div>
+  <div class="charts3">
+    <div class="card">
+      <div class="card-head"><span class="card-title">Employee Accuracy</span></div>
+      <div style="height:200px"><canvas id="empBarChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Building Accuracy</span></div>
+      <div style="height:200px"><canvas id="bldBarChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Top 10 Racks</span></div>
+      <div style="height:200px"><canvas id="rackBarChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== RACKS PAGE ===== -->
+<div class="page" id="page-racks">
+  <div class="section-label">Rack-Level Analysis</div>
+  <div class="card">
+    <div class="rack-controls">
+      <input type="text" class="rack-search" id="rackSearch" placeholder="Search rack, building, employee…" oninput="renderRacks()">
+      <select class="sel" id="rackBldSel" onchange="renderRacks()">
+        <option value="">All Buildings</option>
+        <option>SV1</option><option>SV2</option><option>L1</option><option>L2</option>
+      </select>
+      <select class="sel" id="rackEmpSel" onchange="renderRacks()">
+        <option value="">All Employees</option>
+      </select>
+      <select class="sel" id="rackSort" onchange="renderRacks()">
+        <option value="acc-desc">Accuracy ↓ (Best first)</option>
+        <option value="acc-asc">Accuracy ↑ (Worst first)</option>
+        <option value="rep-desc">LPs Reported ↓</option>
+        <option value="cnt-desc">LPs Counted ↓</option>
+        <option value="unac-desc">Unaccounted ↓</option>
+      </select>
+    </div>
+    <div class="rack-table-wrap">
+      <table class="rack-table">
+        <thead><tr>
+          <th>Rack / Item</th>
+          <th>Building</th>
+          <th>Employee</th>
+          <th>Date</th>
+          <th>Log #</th>
+          <th>LPs Reported</th>
+          <th>LPs Counted</th>
+          <th>Unaccounted</th>
+          <th>Moved</th>
+          <th>Accuracy</th>
+        </tr></thead>
+        <tbody id="rackTb"></tbody>
+      </table>
+    </div>
+    <div class="pag">
+      <div class="pag-info" id="rackPageInfo"></div>
+      <div class="pag-ctrl" id="rackPageCtrl"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== FULL LOG PAGE ===== -->
+<div class="page" id="page-log">
+  <div class="section-label">Full Count Log</div>
+  <div class="card">
+    <div class="log-controls">
+      <input type="text" class="log-search" id="logSearch" placeholder="Search log number, employee, rack…" oninput="renderLog()">
+      <select class="sel" id="logEmpSel" onchange="renderLog()">
+        <option value="">All Employees</option>
+      </select>
+      <select class="sel" id="logBldSel" onchange="renderLog()">
+        <option value="">All Buildings</option>
+      </select>
+      <select class="sel" id="logDateSel" onchange="renderLog()">
+        <option value="">All Dates</option>
+      </select>
+      <span class="card-badge" id="logCount">— records</span>
+    </div>
+    <div class="log-table-wrap">
+      <table class="log-table">
+        <thead><tr>
+          <th onclick="sortLog('№')">#</th>
+          <th onclick="sortLog('Date')">Date</th>
+          <th onclick="sortLog('Log Number')">Log No.</th>
+          <th onclick="sortLog('Employee')">Employee</th>
+          <th onclick="sortLog('Building')">Building</th>
+          <th>Rack / Item</th>
+          <th onclick="sortLog('LPs Reported')">Reported</th>
+          <th onclick="sortLog('LPs Counted')">Counted</th>
+          <th onclick="sortLog('Unaccounted for')">Unac.</th>
+          <th onclick="sortLog('Moved')">Moved</th>
+          <th onclick="sortLog('Accuracy %')">Accuracy</th>
+        </tr></thead>
+        <tbody id="logTb"></tbody>
+      </table>
+    </div>
+    <div class="pag">
+      <div class="pag-info" id="logPageInfo"></div>
+      <div class="pag-ctrl" id="logPageCtrl"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== UPLOAD PAGE ===== -->
+<div class="page" id="page-upload">
+  <div class="section-label">Upload New Excel File</div>
+  <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()" ondrop="handleDrop(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)">
+    <div class="upload-icon">📂</div>
+    <div class="upload-title">Drop your Excel file here</div>
+    <div class="upload-sub">Supports .xlsx files with "Stock Count Log" sheet<br>The file should have the same column structure: Date, Employee, Building, Rack, etc.</div>
+    <button class="upload-pick" onclick="event.stopPropagation();document.getElementById('fileInput').click()">Browse File</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" onchange="handleFile(this.files[0])">
+  </div>
+
+  <div class="upload-log" id="uploadLog" style="display:none">
+    <div class="upload-log-title">Upload History</div>
+    <div id="uploadItems"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────
+const SEED = [{"№":1,"Date":"2025-02-11","Log Number":"CC1001","Employee":"David Perez","Building":"SV2","Rack":"SE26","Item":null,"LPs Reported":112,"LPs Counted":124,"Unaccounted for":null,"Moved":12,"Accuracy %":89.29},{"№":2,"Date":"2025-02-11","Log Number":"CC1002","Employee":"Gabriel Boscan","Building":"SV2","Rack":"SE27","Item":null,"LPs Reported":136,"LPs Counted":131,"Unaccounted for":5,"Moved":null,"Accuracy %":96.32},{"№":3,"Date":"2025-02-11","Log Number":"CC1003","Employee":"David Perez","Building":"SV2","Rack":"SE28","Item":null,"LPs Reported":105,"LPs Counted":114,"Unaccounted for":null,"Moved":9,"Accuracy %":91.43},{"№":4,"Date":"2025-02-11","Log Number":"CC1004","Employee":"Gabriel Boscan","Building":"SV2","Rack":"SE29","Item":null,"LPs Reported":120,"LPs Counted":151,"Unaccounted for":null,"Moved":31,"Accuracy %":74.17},{"№":5,"Date":"2025-02-11","Log Number":"CC1005","Employee":"David Perez","Building":"SV2","Rack":"SE24","Item":null,"LPs Reported":131,"LPs Counted":137,"Unaccounted for":null,"Moved":6,"Accuracy %":95.42},{"№":6,"Date":"2025-02-11","Log Number":"CC1006","Employee":"Gabriel Boscan","Building":"SV2","Rack":"SE25","Item":null,"LPs Reported":146,"LPs Counted":154,"Unaccounted for":null,"Moved":8,"Accuracy %":94.52},{"№":7,"Date":"2025-02-12","Log Number":"CC1007","Employee":"David Perez","Building":"SV1","Rack":"SW27","Item":null,"LPs Reported":28,"LPs Counted":99,"Unaccounted for":null,"Moved":71,"Accuracy %":0},{"№":8,"Date":"2025-02-13","Log Number":"CC1008","Employee":"David Perez","Building":"SV1","Rack":"SW19","Item":null,"LPs Reported":86,"LPs Counted":86,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":9,"Date":"2025-02-13","Log Number":"CC1009","Employee":"Gabriel Boscan","Building":"SV1","Rack":"SW20","Item":null,"LPs Reported":94,"LPs Counted":94,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":10,"Date":"2025-02-13","Log Number":"CC1010","Employee":"David Perez","Building":"SV2","Rack":"SE18","Item":null,"LPs Reported":138,"LPs Counted":135,"Unaccounted for":null,"Moved":3,"Accuracy %":97.83},{"№":11,"Date":"2025-02-13","Log Number":"CC1011","Employee":"Gabriel Boscan","Building":"SV2","Rack":"SE19","Item":null,"LPs Reported":139,"LPs Counted":136,"Unaccounted for":3,"Moved":null,"Accuracy %":97.84},{"№":12,"Date":"2025-02-14","Log Number":"CC1012","Employee":"Gabriel Boscan","Building":"L1","Rack":"4","Item":null,"LPs Reported":7,"LPs Counted":8,"Unaccounted for":null,"Moved":1,"Accuracy %":85.71},{"№":13,"Date":"2025-02-14","Log Number":"CC1013","Employee":"Gabriel Boscan","Building":"L1","Rack":"5","Item":null,"LPs Reported":11,"LPs Counted":11,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":14,"Date":"2025-02-14","Log Number":"CC1014","Employee":"Gabriel Boscan","Building":"L1","Rack":"6","Item":null,"LPs Reported":9,"LPs Counted":13,"Unaccounted for":null,"Moved":4,"Accuracy %":55.56},{"№":15,"Date":"2025-02-14","Log Number":"CC1015","Employee":"Gabriel Boscan","Building":"L1","Rack":"7","Item":null,"LPs Reported":15,"LPs Counted":17,"Unaccounted for":null,"Moved":2,"Accuracy %":86.67},{"№":16,"Date":"2025-02-14","Log Number":"CC1016","Employee":"Gabriel Boscan","Building":"L1","Rack":"8","Item":null,"LPs Reported":16,"LPs Counted":15,"Unaccounted for":1,"Moved":null,"Accuracy %":93.75},{"№":17,"Date":"2025-02-14","Log Number":"CC1017","Employee":"Gabriel Boscan","Building":"L1","Rack":"9","Item":null,"LPs Reported":12,"LPs Counted":14,"Unaccounted for":null,"Moved":2,"Accuracy %":83.33},{"№":18,"Date":"2025-02-14","Log Number":"CC1018","Employee":"Gabriel Boscan","Building":"L1","Rack":"10","Item":null,"LPs Reported":13,"LPs Counted":12,"Unaccounted for":1,"Moved":null,"Accuracy %":92.31},{"№":19,"Date":"2025-02-14","Log Number":"CC1019","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10174","LPs Reported":15,"LPs Counted":15,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":20,"Date":"2025-02-14","Log Number":"CC1020","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10012","LPs Reported":25,"LPs Counted":23,"Unaccounted for":2,"Moved":null,"Accuracy %":92},{"№":21,"Date":"2025-02-14","Log Number":"CC1021","Employee":"David Perez","Building":"L1","Rack":null,"Item":"10071","LPs Reported":10,"LPs Counted":8,"Unaccounted for":2,"Moved":null,"Accuracy %":80},{"№":22,"Date":"2025-02-14","Log Number":"CC1022","Employee":"David Perez","Building":"L1","Rack":null,"Item":"10010","LPs Reported":16,"LPs Counted":14,"Unaccounted for":2,"Moved":null,"Accuracy %":87.5},{"№":23,"Date":"2025-02-14","Log Number":"CC1023","Employee":"David Perez","Building":"L1","Rack":null,"Item":"40400","LPs Reported":5,"LPs Counted":5,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":24,"Date":"2025-02-14","Log Number":"CC1024","Employee":"David Perez","Building":"L1","Rack":null,"Item":"40106","LPs Reported":11,"LPs Counted":10,"Unaccounted for":1,"Moved":null,"Accuracy %":90.91},{"№":25,"Date":"2025-02-17","Log Number":"CC1025","Employee":"David Perez","Building":"L1","Rack":null,"Item":"10013","LPs Reported":13,"LPs Counted":15,"Unaccounted for":null,"Moved":2,"Accuracy %":84.62},{"№":26,"Date":"2025-02-17","Log Number":"CC1026","Employee":"David Perez","Building":"L1","Rack":null,"Item":"40924","LPs Reported":2,"LPs Counted":1,"Unaccounted for":1,"Moved":null,"Accuracy %":50},{"№":27,"Date":"2025-02-17","Log Number":"CC1027","Employee":"David Perez","Building":"L1","Rack":null,"Item":"10131","LPs Reported":32,"LPs Counted":29,"Unaccounted for":3,"Moved":null,"Accuracy %":90.62},{"№":28,"Date":"2025-02-18","Log Number":"CC1028","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE17","Item":null,"LPs Reported":119,"LPs Counted":118,"Unaccounted for":1,"Moved":null,"Accuracy %":99.16},{"№":29,"Date":"2025-02-18","Log Number":"CC1029","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE18","Item":null,"LPs Reported":146,"LPs Counted":143,"Unaccounted for":3,"Moved":null,"Accuracy %":97.95},{"№":30,"Date":"2025-02-18","Log Number":"CC1030","Employee":"David Perez","Building":"SV2","Rack":"SE19","Item":null,"LPs Reported":132,"LPs Counted":125,"Unaccounted for":7,"Moved":null,"Accuracy %":94.7},{"№":31,"Date":"2025-02-18","Log Number":"CC1031","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE20","Item":null,"LPs Reported":131,"LPs Counted":129,"Unaccounted for":2,"Moved":null,"Accuracy %":98.47},{"№":32,"Date":"2025-02-18","Log Number":"CC1032","Employee":"David Perez","Building":"SV2","Rack":"SE21","Item":null,"LPs Reported":117,"LPs Counted":122,"Unaccounted for":null,"Moved":5,"Accuracy %":95.73},{"№":33,"Date":"2025-02-19","Log Number":"CC1033","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE22","Item":null,"LPs Reported":116,"LPs Counted":118,"Unaccounted for":null,"Moved":2,"Accuracy %":98.28},{"№":34,"Date":"2025-02-19","Log Number":"CC1034","Employee":"David Perez","Building":"SV2","Rack":"SE23","Item":null,"LPs Reported":125,"LPs Counted":127,"Unaccounted for":null,"Moved":2,"Accuracy %":98.4},{"№":35,"Date":"2025-02-19","Log Number":"CC1035","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE24","Item":null,"LPs Reported":146,"LPs Counted":150,"Unaccounted for":null,"Moved":4,"Accuracy %":97.26},{"№":36,"Date":"2025-02-19","Log Number":"CC1036","Employee":"David Perez","Building":"SV2","Rack":"SE25","Item":null,"LPs Reported":156,"LPs Counted":160,"Unaccounted for":null,"Moved":4,"Accuracy %":97.44},{"№":37,"Date":"2025-02-20","Log Number":"CC1037","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE28","Item":null,"LPs Reported":163,"LPs Counted":165,"Unaccounted for":null,"Moved":2,"Accuracy %":98.77},{"№":38,"Date":"2025-02-20","Log Number":"CC1038","Employee":"David Perez","Building":"SV2","Rack":"SE29","Item":null,"LPs Reported":173,"LPs Counted":171,"Unaccounted for":2,"Moved":null,"Accuracy %":98.84},{"№":39,"Date":"2025-02-20","Log Number":"CC1039","Employee":"Gabriel Boscan","Building":"SV2","Rack":null,"Item":"10140","LPs Reported":11,"LPs Counted":11,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":40,"Date":"2025-02-20","Log Number":"CC1040","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE26","Item":null,"LPs Reported":139,"LPs Counted":140,"Unaccounted for":null,"Moved":1,"Accuracy %":99.28},{"№":41,"Date":"2025-02-20","Log Number":"CC1041","Employee":"David Perez","Building":"SV2","Rack":"SE27","Item":null,"LPs Reported":137,"LPs Counted":126,"Unaccounted for":11,"Moved":null,"Accuracy %":91.97},{"№":42,"Date":"2025-02-21","Log Number":"CC1042","Employee":"Alfredo Vazquez","Building":"L1","Rack":"TWC","Item":null,"LPs Reported":28,"LPs Counted":19,"Unaccounted for":9,"Moved":null,"Accuracy %":67.86},{"№":43,"Date":"2025-02-21","Log Number":"CC1043","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10010","LPs Reported":14,"LPs Counted":15,"Unaccounted for":1,"Moved":null,"Accuracy %":92.86},{"№":44,"Date":"2025-02-21","Log Number":"CC1044","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10005","LPs Reported":6,"LPs Counted":6,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":45,"Date":"2025-02-21","Log Number":"CC1045","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"40807","LPs Reported":3,"LPs Counted":0,"Unaccounted for":3,"Moved":null,"Accuracy %":0},{"№":46,"Date":"2025-02-21","Log Number":"CC1046","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10009","LPs Reported":10,"LPs Counted":7,"Unaccounted for":3,"Moved":null,"Accuracy %":70},{"№":47,"Date":"2025-02-21","Log Number":"CC1047","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10147","LPs Reported":35,"LPs Counted":32,"Unaccounted for":3,"Moved":null,"Accuracy %":91.43},{"№":48,"Date":"2025-02-21","Log Number":"CC1048","Employee":"David Perez","Building":"L1","Rack":null,"Item":"40808","LPs Reported":4,"LPs Counted":5,"Unaccounted for":2,"Moved":3,"Accuracy %":0},{"№":49,"Date":"2025-02-21","Log Number":"CC1049","Employee":"David Perez","Building":"L1","Rack":null,"Item":"40809","LPs Reported":1,"LPs Counted":1,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":50,"Date":"2025-02-21","Log Number":"CC1050","Employee":"David Perez","Building":"L1","Rack":null,"Item":"40105-V2","LPs Reported":23,"LPs Counted":23,"Unaccounted for":2,"Moved":2,"Accuracy %":82.61},{"№":51,"Date":"2025-02-21","Log Number":"CC1051","Employee":"Alfredo Vazquez","Building":"L1","Rack":null,"Item":"10001","LPs Reported":7,"LPs Counted":6,"Unaccounted for":1,"Moved":null,"Accuracy %":85.71},{"№":52,"Date":"2025-02-21","Log Number":"CC1052","Employee":"Alfredo Vazquez","Building":"L1","Rack":null,"Item":"10003","LPs Reported":3,"LPs Counted":3,"Unaccounted for":null,"Moved":1,"Accuracy %":66.67},{"№":53,"Date":"2025-02-24","Log Number":"CC1053","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE30","Item":null,"LPs Reported":124,"LPs Counted":127,"Unaccounted for":4,"Moved":6,"Accuracy %":91.94},{"№":54,"Date":"2025-02-24","Log Number":"CC1054","Employee":"Melissa Vazquez","Building":"SV1","Rack":"SW01","Item":null,"LPs Reported":228,"LPs Counted":226,"Unaccounted for":2,"Moved":76,"Accuracy %":65.79},{"№":55,"Date":"2025-02-24","Log Number":"CC1055","Employee":"David Perez","Building":"SV1","Rack":"SW02","Item":null,"LPs Reported":136,"LPs Counted":136,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":56,"Date":"2025-02-24","Log Number":"CC1056","Employee":"Melissa Vazquez","Building":"SV1","Rack":"SW07","Item":null,"LPs Reported":127,"LPs Counted":132,"Unaccounted for":null,"Moved":5,"Accuracy %":96.06},{"№":57,"Date":"2025-02-24","Log Number":"CC1057","Employee":"David Perez","Building":"SV1","Rack":"SW08","Item":null,"LPs Reported":155,"LPs Counted":160,"Unaccounted for":2,"Moved":7,"Accuracy %":94.19},{"№":58,"Date":"2025-02-24","Log Number":"CC1058","Employee":"Alfredo Vazquez","Building":"SV2","Rack":null,"Item":"10148","LPs Reported":17,"LPs Counted":17,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":59,"Date":"2025-02-24","Log Number":"CC1059","Employee":"Melissa Vazquez","Building":"SV1","Rack":"SW09","Item":null,"LPs Reported":160,"LPs Counted":161,"Unaccounted for":null,"Moved":1,"Accuracy %":99.38},{"№":60,"Date":"2025-02-24","Log Number":"CC1060","Employee":"David Perez","Building":"SV1","Rack":"SW10","Item":null,"LPs Reported":160,"LPs Counted":160,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":61,"Date":"2025-02-25","Log Number":"CC1061","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW11","Item":null,"LPs Reported":157,"LPs Counted":159,"Unaccounted for":null,"Moved":1,"Accuracy %":99.36},{"№":62,"Date":"2025-02-25","Log Number":"CC1062","Employee":"David Perez","Building":"SV1","Rack":"SW12","Item":null,"LPs Reported":137,"LPs Counted":150,"Unaccounted for":null,"Moved":13,"Accuracy %":90.51},{"№":63,"Date":"2025-02-25","Log Number":"CC1063","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW17","Item":null,"LPs Reported":63,"LPs Counted":61,"Unaccounted for":2,"Moved":null,"Accuracy %":96.83},{"№":64,"Date":"2025-02-25","Log Number":"CC1064","Employee":"David Perez","Building":"SV1","Rack":"SW18","Item":null,"LPs Reported":71,"LPs Counted":74,"Unaccounted for":null,"Moved":6,"Accuracy %":91.55},{"№":65,"Date":"2025-02-25","Log Number":"CC1065","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW23","Item":null,"LPs Reported":95,"LPs Counted":99,"Unaccounted for":null,"Moved":4,"Accuracy %":95.79},{"№":66,"Date":"2025-02-25","Log Number":"CC1066","Employee":"David Perez","Building":"SV1","Rack":"SW24","Item":null,"LPs Reported":94,"LPs Counted":98,"Unaccounted for":1,"Moved":5,"Accuracy %":93.62},{"№":67,"Date":"2025-02-25","Log Number":"CC1067","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW27","Item":null,"LPs Reported":95,"LPs Counted":95,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":68,"Date":"2025-02-25","Log Number":"CC1068","Employee":"David Perez","Building":"SV1","Rack":"SW28","Item":null,"LPs Reported":48,"LPs Counted":70,"Unaccounted for":null,"Moved":23,"Accuracy %":52.08},{"№":69,"Date":"2025-02-25","Log Number":"CC1069","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW29","Item":null,"LPs Reported":73,"LPs Counted":76,"Unaccounted for":1,"Moved":4,"Accuracy %":93.15},{"№":70,"Date":"2025-02-25","Log Number":"CC1070","Employee":"David Perez","Building":"SV1","Rack":"SW30","Item":null,"LPs Reported":84,"LPs Counted":84,"Unaccounted for":1,"Moved":1,"Accuracy %":97.62},{"№":71,"Date":"2025-02-25","Log Number":"CC1071","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW33","Item":null,"LPs Reported":86,"LPs Counted":94,"Unaccounted for":1,"Moved":9,"Accuracy %":88.37},{"№":72,"Date":"2025-02-25","Log Number":"CC1072","Employee":"David Perez","Building":"SV1","Rack":"SW34","Item":null,"LPs Reported":86,"LPs Counted":94,"Unaccounted for":4,"Moved":null,"Accuracy %":95.35},{"№":73,"Date":"2025-02-26","Log Number":"CC1073","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW05","Item":null,"LPs Reported":149,"LPs Counted":149,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":74,"Date":"2025-02-26","Log Number":"CC1074","Employee":"David Perez","Building":"SV1","Rack":"SW06","Item":null,"LPs Reported":122,"LPs Counted":130,"Unaccounted for":null,"Moved":19,"Accuracy %":84.43},{"№":75,"Date":"2025-02-26","Log Number":"CC1075","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW35","Item":null,"LPs Reported":76,"LPs Counted":80,"Unaccounted for":3,"Moved":14,"Accuracy %":77.63},{"№":76,"Date":"2025-02-26","Log Number":"CC1076","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE17","Item":null,"LPs Reported":128,"LPs Counted":124,"Unaccounted for":8,"Moved":8,"Accuracy %":87.5},{"№":77,"Date":"2025-02-27","Log Number":"CC1077","Employee":"David Perez","Building":"L1","Rack":null,"Item":"21081","LPs Reported":26,"LPs Counted":23,"Unaccounted for":3,"Moved":null,"Accuracy %":88.46},{"№":78,"Date":"2025-02-27","Log Number":"CC1078","Employee":"Alfredo Vazquez","Building":"L1","Rack":null,"Item":"10148","LPs Reported":5,"LPs Counted":3,"Unaccounted for":2,"Moved":null,"Accuracy %":60},{"№":79,"Date":"2025-02-27","Log Number":"CC1079","Employee":"David Perez","Building":"L1","Rack":null,"Item":"10147","LPs Reported":23,"LPs Counted":18,"Unaccounted for":6,"Moved":null,"Accuracy %":73.91},{"№":80,"Date":"2025-02-27","Log Number":"CC1080","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10175","LPs Reported":20,"LPs Counted":20,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":81,"Date":"2025-02-27","Log Number":"CC1081","Employee":"Gabriel Boscan","Building":"L2","Rack":null,"Item":null,"LPs Reported":11,"LPs Counted":8,"Unaccounted for":3,"Moved":2,"Accuracy %":54.55},{"№":82,"Date":"2025-02-27","Log Number":"CC1082","Employee":"David Perez","Building":"L1","Rack":"TWC","Item":null,"LPs Reported":20,"LPs Counted":18,"Unaccounted for":2,"Moved":null,"Accuracy %":90},{"№":83,"Date":"2025-02-27","Log Number":"CC1083","Employee":"Alfredo Vazquez","Building":"L1","Rack":null,"Item":"40105-V2","LPs Reported":7,"LPs Counted":7,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":84,"Date":"2025-02-27","Log Number":"CC1084","Employee":"Alfredo Vazquez","Building":"L1","Rack":null,"Item":"10049","LPs Reported":2,"LPs Counted":2,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":85,"Date":"2025-02-28","Log Number":"CC1085","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE18","Item":null,"LPs Reported":141,"LPs Counted":141,"Unaccounted for":5,"Moved":5,"Accuracy %":92.91},{"№":86,"Date":"2025-02-28","Log Number":"CC1086","Employee":"David Perez","Building":"SV2","Rack":"SE19","Item":null,"LPs Reported":133,"LPs Counted":129,"Unaccounted for":7,"Moved":4,"Accuracy %":91.73},{"№":87,"Date":"2025-02-28","Log Number":"CC1087","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE20","Item":null,"LPs Reported":160,"LPs Counted":163,"Unaccounted for":null,"Moved":3,"Accuracy %":98.12},{"№":88,"Date":"2025-02-28","Log Number":"CC1088","Employee":"David Perez","Building":"SV2","Rack":"SE21","Item":null,"LPs Reported":136,"LPs Counted":137,"Unaccounted for":1,"Moved":2,"Accuracy %":97.79},{"№":89,"Date":"2025-02-28","Log Number":"CC1089","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE22","Item":null,"LPs Reported":127,"LPs Counted":125,"Unaccounted for":2,"Moved":null,"Accuracy %":98.43},{"№":90,"Date":"2025-02-28","Log Number":"CC1090","Employee":"David Perez","Building":"SV2","Rack":"SE23","Item":null,"LPs Reported":133,"LPs Counted":135,"Unaccounted for":2,"Moved":4,"Accuracy %":95.49},{"№":91,"Date":"2025-02-28","Log Number":"CC1091","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE24","Item":null,"LPs Reported":154,"LPs Counted":154,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":92,"Date":"2025-02-28","Log Number":"CC1092","Employee":"David Perez","Building":"SV2","Rack":"SE25","Item":null,"LPs Reported":160,"LPs Counted":160,"Unaccounted for":1,"Moved":null,"Accuracy %":99.38},{"№":93,"Date":"2025-03-03","Log Number":"CC1093","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE26","Item":null,"LPs Reported":151,"LPs Counted":154,"Unaccounted for":null,"Moved":4,"Accuracy %":97.35},{"№":94,"Date":"2025-03-03","Log Number":"CC1094","Employee":"David Perez","Building":"SV2","Rack":"SE27","Item":null,"LPs Reported":134,"LPs Counted":134,"Unaccounted for":5,"Moved":7,"Accuracy %":91.04},{"№":95,"Date":"2025-03-03","Log Number":"CC1095","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW01","Item":null,"LPs Reported":122,"LPs Counted":118,"Unaccounted for":4,"Moved":1,"Accuracy %":95.9},{"№":96,"Date":"2025-03-03","Log Number":"CC1096","Employee":"David Perez","Building":"SV1","Rack":"SW02","Item":null,"LPs Reported":160,"LPs Counted":157,"Unaccounted for":3,"Moved":null,"Accuracy %":98.12},{"№":97,"Date":"2025-03-03","Log Number":"CC1097","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW07","Item":null,"LPs Reported":132,"LPs Counted":134,"Unaccounted for":null,"Moved":3,"Accuracy %":97.73},{"№":98,"Date":"2025-03-03","Log Number":"CC1098","Employee":"David Perez","Building":"SV1","Rack":"SW08","Item":null,"LPs Reported":132,"LPs Counted":132,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":99,"Date":"2025-03-03","Log Number":"CC1099","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW09","Item":null,"LPs Reported":161,"LPs Counted":162,"Unaccounted for":null,"Moved":1,"Accuracy %":99.38},{"№":100,"Date":"2025-03-03","Log Number":"CC1100","Employee":"David Perez","Building":"SV1","Rack":"SW10","Item":null,"LPs Reported":161,"LPs Counted":161,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":101,"Date":"2025-03-03","Log Number":"CC1101","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW11","Item":null,"LPs Reported":159,"LPs Counted":159,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":102,"Date":"2025-03-03","Log Number":"CC1102","Employee":"David Perez","Building":"SV1","Rack":"SW12","Item":null,"LPs Reported":132,"LPs Counted":132,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":103,"Date":"2025-03-04","Log Number":"CC1103","Employee":"Melissa Vazquez","Building":"SV1","Rack":"SW13","Item":null,"LPs Reported":159,"LPs Counted":153,"Unaccounted for":6,"Moved":5,"Accuracy %":93.08},{"№":104,"Date":"2025-03-04","Log Number":"CC1104","Employee":"David Perez","Building":"SV1","Rack":"SW14","Item":null,"LPs Reported":157,"LPs Counted":168,"Unaccounted for":null,"Moved":11,"Accuracy %":92.99},{"№":105,"Date":"2025-03-04","Log Number":"CC1105","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW17","Item":null,"LPs Reported":89,"LPs Counted":88,"Unaccounted for":1,"Moved":null,"Accuracy %":98.88},{"№":106,"Date":"2025-03-04","Log Number":"CC1106","Employee":"David Perez","Building":"SV1","Rack":"SW18","Item":null,"LPs Reported":58,"LPs Counted":72,"Unaccounted for":4,"Moved":20,"Accuracy %":58.62},{"№":107,"Date":"2025-03-04","Log Number":"CC1107","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW25","Item":null,"LPs Reported":98,"LPs Counted":75,"Unaccounted for":14,"Moved":1,"Accuracy %":84.69},{"№":108,"Date":"2025-03-04","Log Number":"CC1108","Employee":"David Perez","Building":"SV1","Rack":"SW26","Item":null,"LPs Reported":67,"LPs Counted":102,"Unaccounted for":1,"Moved":36,"Accuracy %":44.78},{"№":109,"Date":"2025-03-04","Log Number":"CC1109","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW27","Item":null,"LPs Reported":93,"LPs Counted":93,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":110,"Date":"2025-03-04","Log Number":"CC1110","Employee":"David Perez","Building":"SV1","Rack":"SW28","Item":null,"LPs Reported":69,"LPs Counted":70,"Unaccounted for":null,"Moved":2,"Accuracy %":97.1},{"№":111,"Date":"2025-03-04","Log Number":"CC1111","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW29","Item":null,"LPs Reported":71,"LPs Counted":72,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":112,"Date":"2025-03-04","Log Number":"CC1112","Employee":"David Perez","Building":"SV1","Rack":"SW30","Item":null,"LPs Reported":78,"LPs Counted":77,"Unaccounted for":1,"Moved":null,"Accuracy %":98.72},{"№":113,"Date":"2025-03-05","Log Number":"CC1113","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW31","Item":null,"LPs Reported":96,"LPs Counted":98,"Unaccounted for":1,"Moved":4,"Accuracy %":94.79},{"№":114,"Date":"2025-03-05","Log Number":"CC1114","Employee":"David Perez","Building":"SV1","Rack":"SW32","Item":null,"LPs Reported":95,"LPs Counted":96,"Unaccounted for":2,"Moved":3,"Accuracy %":94.74},{"№":115,"Date":"2025-03-05","Log Number":"CC1115","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW33","Item":null,"LPs Reported":93,"LPs Counted":95,"Unaccounted for":null,"Moved":3,"Accuracy %":96.77},{"№":116,"Date":"2025-03-05","Log Number":"CC1116","Employee":"David Perez","Building":"SV1","Rack":"SW34","Item":null,"LPs Reported":92,"LPs Counted":91,"Unaccounted for":2,"Moved":1,"Accuracy %":96.74},{"№":117,"Date":"2025-03-05","Log Number":"CC1117","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10200","LPs Reported":40,"LPs Counted":38,"Unaccounted for":2,"Moved":null,"Accuracy %":95},{"№":118,"Date":"2025-03-05","Log Number":"CC1118","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"40552-V1","LPs Reported":3,"LPs Counted":3,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":119,"Date":"2025-03-05","Log Number":"CC1119","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE28","Item":null,"LPs Reported":152,"LPs Counted":153,"Unaccounted for":null,"Moved":2,"Accuracy %":98.68},{"№":120,"Date":"2025-03-05","Log Number":"CC1120","Employee":"David Perez","Building":"SV2","Rack":"SE29","Item":null,"LPs Reported":130,"LPs Counted":130,"Unaccounted for":1,"Moved":2,"Accuracy %":97.69},{"№":121,"Date":"2025-03-05","Log Number":"CC1121","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE30","Item":null,"LPs Reported":107,"LPs Counted":103,"Unaccounted for":5,"Moved":4,"Accuracy %":91.59},{"№":122,"Date":"2025-03-06","Log Number":"CC1122","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW35","Item":null,"LPs Reported":75,"LPs Counted":73,"Unaccounted for":3,"Moved":1,"Accuracy %":94.67},{"№":123,"Date":"2025-03-06","Log Number":"CC1123","Employee":"Nidia Corea","Building":"L1","Rack":null,"Item":"10209","LPs Reported":22,"LPs Counted":18,"Unaccounted for":4,"Moved":null,"Accuracy %":81.82},{"№":124,"Date":"2025-03-06","Log Number":"CC1124","Employee":"Nidia Corea","Building":"L1","Rack":null,"Item":"10131","LPs Reported":8,"LPs Counted":8,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":125,"Date":"2025-03-06","Log Number":"CC1125","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE31","Item":null,"LPs Reported":110,"LPs Counted":110,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":126,"Date":"2025-03-06","Log Number":"CC1126","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE32","Item":null,"LPs Reported":139,"LPs Counted":140,"Unaccounted for":null,"Moved":2,"Accuracy %":98.56},{"№":127,"Date":"2025-03-06","Log Number":"CC1127","Employee":"David Perez","Building":"SV2","Rack":"SE33","Item":null,"LPs Reported":135,"LPs Counted":136,"Unaccounted for":null,"Moved":2,"Accuracy %":98.52},{"№":128,"Date":"2025-03-06","Log Number":"CC1128","Employee":"Gabriel Boscan","Building":"SV2","Rack":null,"Item":"10209","LPs Reported":42,"LPs Counted":42,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":129,"Date":"2025-03-06","Log Number":"CC1129","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE36","Item":null,"LPs Reported":131,"LPs Counted":126,"Unaccounted for":6,"Moved":1,"Accuracy %":94.66},{"№":130,"Date":"2025-03-06","Log Number":"CC1130","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW19","Item":null,"LPs Reported":92,"LPs Counted":92,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":131,"Date":"2025-03-06","Log Number":"CC1131","Employee":"David Perez","Building":"SV1","Rack":"SW20","Item":null,"LPs Reported":79,"LPs Counted":91,"Unaccounted for":null,"Moved":20,"Accuracy %":74.68},{"№":132,"Date":"2025-03-07","Log Number":"CC1132","Employee":"Alfredo Vazquez","Building":"L1","Rack":null,"Item":"21084","LPs Reported":44,"LPs Counted":44,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":133,"Date":"2025-03-07","Log Number":"CC1133","Employee":"Alfredo Vazquez","Building":"L1","Rack":null,"Item":"10139","LPs Reported":16,"LPs Counted":17,"Unaccounted for":null,"Moved":1,"Accuracy %":93.75},{"№":134,"Date":"2025-03-07","Log Number":"CC1134","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10131","LPs Reported":8,"LPs Counted":8,"Unaccounted for":null,"Moved":4,"Accuracy %":50},{"№":135,"Date":"2025-03-07","Log Number":"CC1135","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10209","LPs Reported":24,"LPs Counted":28,"Unaccounted for":1,"Moved":5,"Accuracy %":75},{"№":136,"Date":"2025-03-07","Log Number":"CC1136","Employee":"David Perez","Building":"L1","Rack":null,"Item":"Cooler","LPs Reported":37,"LPs Counted":39,"Unaccounted for":1,"Moved":3,"Accuracy %":89.19},{"№":137,"Date":"2025-03-07","Log Number":"CC1137","Employee":"Alfredo Vazquez","Building":"L1","Rack":null,"Item":"40105-V2","LPs Reported":25,"LPs Counted":24,"Unaccounted for":1,"Moved":null,"Accuracy %":96},{"№":138,"Date":"2025-03-07","Log Number":"CC1138","Employee":"David Perez","Building":"L1","Rack":null,"Item":"40106","LPs Reported":12,"LPs Counted":9,"Unaccounted for":3,"Moved":null,"Accuracy %":75},{"№":139,"Date":"2025-03-07","Log Number":"CC1139","Employee":"David Perez","Building":"L1","Rack":null,"Item":"TWC","LPs Reported":8,"LPs Counted":8,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":140,"Date":"2025-03-07","Log Number":"CC1140","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"40401","LPs Reported":17,"LPs Counted":17,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":141,"Date":"2025-03-07","Log Number":"CC1141","Employee":"Alfredo Vazquez","Building":"L1","Rack":"4","Item":null,"LPs Reported":8,"LPs Counted":8,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":142,"Date":"2025-03-07","Log Number":"CC1142","Employee":"David Perez","Building":"L1","Rack":"5","Item":null,"LPs Reported":13,"LPs Counted":13,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":143,"Date":"2025-03-07","Log Number":"CC1143","Employee":"Alfredo Vazquez","Building":"L1","Rack":"6","Item":null,"LPs Reported":9,"LPs Counted":9,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":144,"Date":"2025-03-07","Log Number":"CC1144","Employee":"David Perez","Building":"L1","Rack":"7","Item":null,"LPs Reported":15,"LPs Counted":15,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":145,"Date":"2025-03-07","Log Number":"CC1145","Employee":"Alfredo Vazquez","Building":"L1","Rack":"8","Item":null,"LPs Reported":13,"LPs Counted":13,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":146,"Date":"2025-03-07","Log Number":"CC1146","Employee":"David Perez","Building":"L1","Rack":"9","Item":null,"LPs Reported":14,"LPs Counted":15,"Unaccounted for":1,"Moved":2,"Accuracy %":78.57},{"№":147,"Date":"2025-03-07","Log Number":"CC1147","Employee":"Alfredo Vazquez","Building":"L1","Rack":"10","Item":null,"LPs Reported":16,"LPs Counted":16,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":148,"Date":"2025-03-07","Log Number":"CC1148","Employee":"Gabriel Boscan","Building":"L1","Rack":null,"Item":"10009","LPs Reported":15,"LPs Counted":15,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":149,"Date":"2025-03-10","Log Number":"CC1149","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW35","Item":null,"LPs Reported":75,"LPs Counted":74,"Unaccounted for":3,"Moved":2,"Accuracy %":93.33},{"№":150,"Date":"2025-03-10","Log Number":"CC1150","Employee":"David Perez","Building":"SV1","Rack":"SW30","Item":null,"LPs Reported":63,"LPs Counted":61,"Unaccounted for":2,"Moved":null,"Accuracy %":96.83},{"№":151,"Date":"2025-03-10","Log Number":"CC1151","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW29","Item":null,"LPs Reported":63,"LPs Counted":63,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":152,"Date":"2025-03-10","Log Number":"CC1152","Employee":"David Perez","Building":"SV1","Rack":"SW28","Item":null,"LPs Reported":40,"LPs Counted":40,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":153,"Date":"2025-03-10","Log Number":"CC1153","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW27","Item":null,"LPs Reported":78,"LPs Counted":78,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":154,"Date":"2025-03-10","Log Number":"CC1154","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE28","Item":null,"LPs Reported":156,"LPs Counted":155,"Unaccounted for":3,"Moved":2,"Accuracy %":96.79},{"№":155,"Date":"2025-03-10","Log Number":"CC1155","Employee":"David Perez","Building":"SV2","Rack":"SE29","Item":null,"LPs Reported":155,"LPs Counted":157,"Unaccounted for":3,"Moved":5,"Accuracy %":94.84},{"№":156,"Date":"2025-03-10","Log Number":"CC1156","Employee":"David Perez","Building":"SV2","Rack":"SE31","Item":null,"LPs Reported":95,"LPs Counted":95,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":157,"Date":"2025-03-10","Log Number":"CC1157","Employee":"Alfredo Vazquez","Building":"SV2","Rack":"SE32","Item":null,"LPs Reported":140,"LPs Counted":140,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":158,"Date":"2025-03-10","Log Number":"CC1158","Employee":"David Perez","Building":"SV2","Rack":"SE33","Item":null,"LPs Reported":136,"LPs Counted":136,"Unaccounted for":null,"Moved":null,"Accuracy %":100},{"№":159,"Date":"2025-03-11","Log Number":"CC1159","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW17","Item":null,"LPs Reported":88,"LPs Counted":87,"Unaccounted for":1,"Moved":null,"Accuracy %":98.86},{"№":160,"Date":"2025-03-11","Log Number":"CC1160","Employee":"David Perez","Building":"SV1","Rack":"SW18","Item":null,"LPs Reported":88,"LPs Counted":86,"Unaccounted for":2,"Moved":1,"Accuracy %":96.59},{"№":161,"Date":"2025-03-11","Log Number":"CC1161","Employee":"Alfredo Vazquez","Building":"SV1","Rack":"SW25","Item":null,"LPs Reported":72,"LPs Counted":72,"Unaccounted for":3,"Moved":null,"Accuracy %":95.83},{"№":162,"Date":"2025-03-11","Log Number":"CC1162","Employee":"David Perez","Building":"SV1","Rack":"SW26","Item":null,"LPs Reported":86,"LPs Counted":83,"Unaccounted for":3,"Moved":null,"Accuracy %":96.51}];
+
+const EMP_COLORS = {'Alfredo Vazquez':'#2563eb','David Perez':'#06b6d4','Gabriel Boscan':'#8b5cf6','Melissa Vazquez':'#f59e0b','Nidia Corea':'#10b981'};
+const BLD_COLORS = {SV1:'#2563eb',SV2:'#10b981',L1:'#f59e0b',L2:'#ef4444'};
+
+let DATA = [...SEED];
+let activeBld = 'all';
+let expandState = {};
+let logSortKey='№', logSortDir=1, logPage=1;
+let rackPage=1;
+let uploadHistory=[];
+let charts={};
+
+// ─── UTILS ──────────────────────────────────────────────────────
+function getFiltered() { return activeBld==='all' ? DATA : DATA.filter(r=>r.Building===activeBld); }
+function avg(arr) { return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0; }
+function sum(arr) { return arr.reduce((a,b)=>a+b,0); }
+function accColor(v) { return v>=90?'var(--green)':v>=70?'var(--amber)':'var(--red)'; }
+function pillCls(v) { return v>=90?'pill-high':v>=70?'pill-mid':'pill-low'; }
+function empColor(n) { return EMP_COLORS[n]||'#94a3b8'; }
+function initials(n) { return n.split(' ').map(x=>x[0]).join(''); }
+function fmtRackItem(r) { return [r.Rack,r.Item].filter(Boolean).join(' / ')||'—'; }
+function toast(msg,err=false) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='show'+(err?' err':'');
+  setTimeout(()=>t.className='',3000);
+}
+
+// ─── PAGE & FILTER ───────────────────────────────────────────────
+function goPage(id,btn) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(id==='rankings') renderRankings();
+  if(id==='racks') renderRacks();
+  if(id==='log') renderLog();
+}
+function setBld(val,btn) {
+  activeBld=val;
+  document.querySelectorAll('.bld-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+// ─── MAIN RENDER ────────────────────────────────────────────────
+function render() {
+  const d = getFiltered();
+  renderKPIs(d);
+  renderLineChart(d);
+  renderDough(d);
+  renderEmpTable(d);
+  renderBldTable(d);
+  // Update date badge
+  const dates=d.map(r=>r.Date).sort();
+  if(dates.length) {
+    const f=dates[0].slice(5).replace('-','/'), l=dates[dates.length-1].slice(5).replace('-','/');
+    document.getElementById('navSub').textContent=`${f} – ${l} 2025`;
+  }
+}
+
+function renderKPIs(d) {
+  const valid=d.filter(r=>r['Accuracy %']!==null&&r['Accuracy %']!==undefined);
+  const a=avg(valid.map(r=>r['Accuracy %']));
+  const rep=sum(d.map(r=>r['LPs Reported']||0));
+  const cnt=sum(d.map(r=>r['LPs Counted']||0));
+  const unac=sum(d.map(r=>r['Unaccounted for']||0));
+  document.getElementById('kTot').textContent=d.length;
+  document.getElementById('kAcc').textContent=a.toFixed(1)+'%';
+  document.getElementById('kRep').textContent=rep.toLocaleString();
+  document.getElementById('kCnt').textContent=cnt.toLocaleString();
+  document.getElementById('kUnac').textContent=unac;
+  document.getElementById('kUnacPct').textContent=rep?(unac/rep*100).toFixed(2)+'% of LPs':'—';
+}
+
+function renderLineChart(d) {
+  const map={};
+  d.forEach(r=>{ if(!map[r.Date])map[r.Date]=[]; if(r['Accuracy %']!=null)map[r.Date].push(r['Accuracy %']); });
+  const entries=Object.entries(map).sort(([a],[b])=>a.localeCompare(b));
+  const labels=entries.map(([dt])=>dt.slice(5));
+  const vals=entries.map(([,v])=>avg(v));
+  document.getElementById('lineLabel').textContent=entries.length+' days';
+  const ctx=document.getElementById('lineChart').getContext('2d');
+  if(charts.line) charts.line.destroy();
+  charts.line=new Chart(ctx,{type:'line',data:{labels,datasets:[{data:vals,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.07)',borderWidth:2,pointRadius:4,pointBackgroundColor:vals.map(v=>v>=90?'#10b981':v>=70?'#f59e0b':'#ef4444'),pointBorderColor:'#0d1121',pointBorderWidth:1.5,fill:true,tension:.4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#111827',borderColor:'#1e2d47',borderWidth:1,callbacks:{label:c=>' '+c.parsed.y.toFixed(1)+'%'}}},scales:{x:{grid:{color:'rgba(30,45,71,.4)'},ticks:{color:'#475569',font:{family:'IBM Plex Mono',size:10}}},y:{grid:{color:'rgba(30,45,71,.4)'},ticks:{color:'#475569',font:{family:'IBM Plex Mono',size:10},callback:v=>v+'%'},min:0,max:105}}}});
+}
+
+function renderDough(d) {
+  const blds=['SV1','SV2','L1','L2'];
+  const ctx=document.getElementById('doughChart').getContext('2d');
+  if(charts.dough) charts.dough.destroy();
+  charts.dough=new Chart(ctx,{type:'doughnut',data:{labels:blds,datasets:[{data:blds.map(b=>sum(d.filter(r=>r.Building===b).map(r=>r['LPs Reported']||0))),backgroundColor:blds.map(b=>(BLD_COLORS[b]||'#94a3b8')+'99'),borderColor:blds.map(b=>BLD_COLORS[b]||'#94a3b8'),borderWidth:2,hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{family:'Syne',size:11},padding:10,boxWidth:10}},tooltip:{backgroundColor:'#111827',borderColor:'#1e2d47',borderWidth:1,callbacks:{label:c=>' '+c.label+': '+c.parsed.toLocaleString()+' LPs'}}}}});
+}
+
+function renderEmpTable(d) {
+  const map={};
+  d.forEach(r=>{ const e=r.Employee.trim(); if(!map[e])map[e]={c:0,av:[],unac:0}; map[e].c++; if(r['Accuracy %']!=null)map[e].av.push(r['Accuracy %']); map[e].unac+=r['Unaccounted for']||0; });
+  const rows=Object.entries(map).sort((a,b)=>avg(b[1].av)-avg(a[1].av));
+  document.getElementById('empTb').innerHTML=rows.map(([n,v])=>{
+    const a=avg(v.av); const cl=empColor(n); const ini=initials(n); const bc=a>=90?'#10b981':a>=70?'#f59e0b':'#ef4444';
+    return `<tr><td class="primary"><span class="emp-av" style="background:${cl}22;color:${cl}">${ini}</span>${n}</td><td class="mono">${v.c}</td><td><div class="abar"><div class="abar-bg"><div class="abar-fill" style="width:${a}%;background:${bc}"></div></div><span class="abar-txt" style="color:${bc}">${a.toFixed(1)}%</span></div></td><td class="mono" style="color:${v.unac>10?'#f59e0b':'#94a3b8'}">${v.unac}</td></tr>`;
+  }).join('');
+}
+
+function renderBldTable(d) {
+  const blds=['SV1','SV2','L1','L2'];
+  document.getElementById('bldTb').innerHTML=blds.map(b=>{
+    const rows=d.filter(r=>r.Building===b); if(!rows.length)return'';
+    const rep=sum(rows.map(r=>r['LPs Reported']||0));
+    const a=avg(rows.filter(r=>r['Accuracy %']!=null).map(r=>r['Accuracy %']));
+    const cl=BLD_COLORS[b]||'#94a3b8'; const bc=a>=90?'#10b981':a>=70?'#f59e0b':'#ef4444';
+    return `<tr><td class="primary"><span class="dot" style="background:${cl}"></span>${b}</td><td class="mono">${rows.length}</td><td class="mono">${rep.toLocaleString()}</td><td><div class="abar"><div class="abar-bg"><div class="abar-fill" style="width:${a}%;background:${bc}"></div></div><span class="abar-txt" style="color:${bc}">${a.toFixed(1)}%</span></div></td></tr>`;
+  }).filter(Boolean).join('');
+}
+
+// ─── RANKINGS ───────────────────────────────────────────────────
+function buildEmpStats(d) {
+  const map={};
+  d.forEach(r=>{ const e=r.Employee.trim(); if(!map[e])map[e]={c:0,av:[],lp:0}; map[e].c++; if(r['Accuracy %']!=null)map[e].av.push(r['Accuracy %']); map[e].lp+=r['LPs Reported']||0; });
+  return Object.entries(map).map(([n,v])=>({name:n,acc:avg(v.av),count:v.c,lp:v.lp})).sort((a,b)=>b.acc-a.acc);
+}
+function buildBldStats(d) {
+  const blds=['SV1','SV2','L1','L2'];
+  return blds.map(b=>{const rows=d.filter(r=>r.Building===b);return{name:b,acc:avg(rows.filter(r=>r['Accuracy %']!=null).map(r=>r['Accuracy %'])),count:rows.length,lp:sum(rows.map(r=>r['LPs Reported']||0))};}).filter(x=>x.count>0).sort((a,b)=>b.acc-a.acc);
+}
+function buildRackStats(d) {
+  const map={};
+  d.forEach(r=>{ const key=fmtRackItem(r)+'|'+r.Building; if(!map[key])map[key]={label:fmtRackItem(r),bld:r.Building,av:[],c:0,lp:0}; if(r['Accuracy %']!=null)map[key].av.push(r['Accuracy %']); map[key].c++; map[key].lp+=r['LPs Reported']||0; });
+  return Object.values(map).filter(x=>x.label!=='—'&&x.c>0).map(x=>({...x,acc:avg(x.av)})).sort((a,b)=>b.acc-a.acc);
+}
+
+const RANK_COLORS=['#f59e0b','#94a3b8','#cd7f32'];
+const RANK_CLASSES=['gold','silver','bronze','other'];
+
+function rankHTML(items, type, limit, colorFn, metaFn) {
+  return items.map((item,i)=>{
+    const cl=i<3?RANK_CLASSES[i]:'other';
+    const medal=i<3?['🥇','🥈','🥉'][i]:`#${i+1}`;
+    const col = colorFn(item);
+    const ini = type==='bld' ? item.name : initials(item.name||item.label||'?');
+    const dispName = item.name||item.label;
+    return `<div class="rank-item">
+      <div class="rank-num ${cl}">${medal}</div>
+      <div class="rank-avatar" style="background:${col}22;color:${col}">${ini}</div>
+      <div class="rank-info">
+        <div class="rank-name" title="${dispName}">${dispName}</div>
+        <div class="rank-meta">${metaFn(item)}</div>
+      </div>
+      <div class="rank-score">
+        <div class="rank-val" style="color:${accColor(item.acc)}">${item.acc.toFixed(1)}%</div>
+        <div class="rank-bar-wrap"><div class="rank-bar-fill" style="width:${item.acc}%;background:${accColor(item.acc)}"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleExpand(key) {
+  expandState[key] = !expandState[key];
+  renderRankings();
+}
+
+function renderRankings() {
+  const d = getFiltered();
+  const empStats=buildEmpStats(d);
+  const bldStats=buildBldStats(d);
+  const rackStats=buildRackStats(d);
+  const TOP=3;
+
+  const empTop=expandState.emp?empStats:empStats.slice(0,TOP);
+  const bldTop=expandState.bld?bldStats:bldStats.slice(0,TOP);
+  const rackTop=expandState.rack?rackStats.slice(0,20):rackStats.slice(0,TOP);
+
+  const empBot=expandState.empBot?[...empStats].reverse():([...empStats].reverse().slice(0,TOP));
+  const bldBot=expandState.bldBot?[...bldStats].reverse():([...bldStats].reverse().slice(0,TOP));
+  const rackBot=expandState.rackBot?rackStats.slice(-20).reverse():rackStats.slice(-TOP).reverse();
+
+  document.getElementById('empRankList').innerHTML=rankHTML(empTop,'emp',TOP,i=>empColor(i.name),i=>`${i.count} counts · ${i.lp.toLocaleString()} LPs`);
+  document.getElementById('bldRankList').innerHTML=rankHTML(bldTop,'bld',TOP,i=>BLD_COLORS[i.name]||'#94a3b8',i=>`${i.count} counts · ${i.lp.toLocaleString()} LPs`);
+  document.getElementById('rackRankList').innerHTML=rankHTML(rackTop,'rack',TOP,i=>BLD_COLORS[i.bld]||'#94a3b8',i=>`${i.bld} · ${i.c} count${i.c>1?'s':''} · ${i.lp} LPs`);
+
+  document.getElementById('empBotList').innerHTML=rankHTML(empBot,'emp',TOP,i=>empColor(i.name),i=>`${i.count} counts · ${i.lp.toLocaleString()} LPs`);
+  document.getElementById('bldBotList').innerHTML=rankHTML(bldBot,'bld',TOP,i=>BLD_COLORS[i.name]||'#94a3b8',i=>`${i.count} counts · ${i.lp.toLocaleString()} LPs`);
+  document.getElementById('rackBotList').innerHTML=rankHTML(rackBot,'rack',TOP,i=>BLD_COLORS[i.bld]||'#94a3b8',i=>`${i.bld} · ${i.c} count${i.c>1?'s':''} · ${i.lp} LPs`);
+
+  ['emp','bld','rack','empBot','bldBot','rackBot'].forEach(k=>{
+    const btn=document.getElementById(k+'ExpandBtn')||document.getElementById(k+'Btn');
+    if(btn) btn.textContent=expandState[k]?'Show Top 3':'Show All';
+  });
+
+  // Bar charts
+  const empNames=empStats.map(e=>e.name.split(' ')[0]);
+  const empAccs=empStats.map(e=>+e.acc.toFixed(1));
+  renderBarChart('empBarChart','empBar',empNames,empAccs,empStats.map(e=>empColor(e.name)));
+
+  const bldNames=bldStats.map(b=>b.name);
+  const bldAccs=bldStats.map(b=>+b.acc.toFixed(1));
+  renderBarChart('bldBarChart','bldBar',bldNames,bldAccs,bldStats.map(b=>BLD_COLORS[b.name]||'#94a3b8'));
+
+  const top10=rackStats.slice(0,10);
+  renderBarChart('rackBarChart','rackBar',top10.map(r=>r.label),top10.map(r=>+r.acc.toFixed(1)),top10.map(r=>BLD_COLORS[r.bld]||'#94a3b8'));
+}
+
+function renderBarChart(canvasId, key, labels, data, colors) {
+  const ctx=document.getElementById(canvasId).getContext('2d');
+  if(charts[key]) charts[key].destroy();
+  charts[key]=new Chart(ctx,{type:'bar',data:{labels,datasets:[{data,backgroundColor:colors.map(c=>c+'88'),borderColor:colors,borderWidth:1.5,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#111827',borderColor:'#1e2d47',borderWidth:1,callbacks:{label:c=>' '+c.parsed.y.toFixed(1)+'%'}}},scales:{x:{grid:{display:false},ticks:{color:'#475569',font:{family:'IBM Plex Mono',size:9},maxRotation:40}},y:{grid:{color:'rgba(30,45,71,.4)'},ticks:{color:'#475569',font:{family:'IBM Plex Mono',size:10},callback:v=>v+'%'},min:0,max:105}}}});
+}
+
+// ─── RACKS PAGE ──────────────────────────────────────────────────
+let rackData=[];
+function renderRacks() {
+  const d=getFiltered();
+  const q=document.getElementById('rackSearch').value.toLowerCase();
+  const bldF=document.getElementById('rackBldSel').value;
+  const empF=document.getElementById('rackEmpSel').value;
+  const sortV=document.getElementById('rackSort').value;
+
+  let rows=[...d].filter(r=>{
+    const ri=fmtRackItem(r);
+    const matchQ=!q||[ri,r.Building,r.Employee,r['Log Number'],r.Date].some(v=>String(v||'').toLowerCase().includes(q));
+    const matchB=!bldF||r.Building===bldF;
+    const matchE=!empF||r.Employee.trim()===empF;
+    return matchQ&&matchB&&matchE;
+  });
+
+  const [sk,sd]=sortV.split('-');
+  rows.sort((a,b)=>{
+    const map={'acc':'Accuracy %','rep':'LPs Reported','cnt':'LPs Counted','unac':'Unaccounted for'};
+    const key=map[sk]||'Accuracy %';
+    const av=a[key]??-1, bv=b[key]??-1;
+    return sd==='desc'?bv-av:av-bv;
+  });
+
+  rackData=rows;
+  rackPage=1;
+  renderRackPage();
+}
+
+function renderRackPage() {
+  const ps=15, total=rackData.length, pages=Math.ceil(total/ps);
+  const page=rackData.slice((rackPage-1)*ps, rackPage*ps);
+  const cl=empColor; const ini=initials;
+  document.getElementById('rackTb').innerHTML=page.map(r=>{
+    const acc=r['Accuracy %']; const c=empColor(r.Employee); const ini2=initials(r.Employee);
+    const bldC=BLD_COLORS[r.Building]||'#94a3b8';
+    return `<tr>
+      <td class="primary mono">${fmtRackItem(r)}</td>
+      <td><span class="dot" style="background:${bldC}"></span>${r.Building}</td>
+      <td><span class="emp-av" style="background:${c}22;color:${c}">${ini2}</span>${r.Employee.split(' ')[0]}</td>
+      <td class="mono" style="color:#475569">${r.Date}</td>
+      <td class="mono" style="color:#2563eb">${r['Log Number']}</td>
+      <td class="mono">${r['LPs Reported']??'—'}</td>
+      <td class="mono">${r['LPs Counted']??'—'}</td>
+      <td class="mono" style="color:${(r['Unaccounted for']||0)>5?'#f59e0b':'#94a3b8'}">${r['Unaccounted for']??'—'}</td>
+      <td class="mono" style="color:${(r.Moved||0)>15?'#f59e0b':'#475569'}">${r.Moved??'—'}</td>
+      <td><span class="pill ${pillCls(acc??0)}">${acc!=null?acc.toFixed(1)+'%':'—'}</span></td>
+    </tr>`;
+  }).join('');
+  renderPag('rackPageInfo','rackPageCtrl',rackPage,pages,total,'rackGo');
+}
+function rackGo(p){rackPage=p;renderRackPage();}
+
+// ─── FULL LOG ────────────────────────────────────────────────────
+let logFiltered=[];
+function renderLog() {
+  const d=getFiltered();
+  const q=document.getElementById('logSearch').value.toLowerCase();
+  const empF=document.getElementById('logEmpSel').value;
+  const bldF=document.getElementById('logBldSel').value;
+  const dateF=document.getElementById('logDateSel').value;
+
+  logFiltered=d.filter(r=>{
+    const matchQ=!q||[r['Log Number'],r.Employee,r.Building,String(r.Rack||''),String(r.Item||'')].some(v=>v.toLowerCase().includes(q));
+    const matchE=!empF||r.Employee.trim()===empF;
+    const matchB=!bldF||r.Building===bldF;
+    const matchD=!dateF||r.Date===dateF;
+    return matchQ&&matchE&&matchB&&matchD;
+  });
+  logFiltered=sortLogData(logFiltered);
+  document.getElementById('logCount').textContent=logFiltered.length+' records';
+  logPage=1;
+  renderLogPage();
+}
+function sortLogData(arr) {
+  return [...arr].sort((a,b)=>{
+    let av=a[logSortKey],bv=b[logSortKey];
+    if(av==null)av=logSortDir>0?Infinity:-Infinity;
+    if(bv==null)bv=logSortDir>0?Infinity:-Infinity;
+    if(typeof av==='string')return logSortDir*av.localeCompare(bv);
+    return logSortDir*(av-bv);
+  });
+}
+function sortLog(key){if(logSortKey===key)logSortDir*=-1;else{logSortKey=key;logSortDir=1;}logFiltered=sortLogData(logFiltered);renderLogPage();}
+function renderLogPage() {
+  const ps=15, total=logFiltered.length, pages=Math.ceil(total/ps);
+  const page=logFiltered.slice((logPage-1)*ps,logPage*ps);
+  document.getElementById('logTb').innerHTML=page.map(r=>{
+    const acc=r['Accuracy %']; const c=empColor(r.Employee); const ini2=initials(r.Employee);
+    const bldC=BLD_COLORS[r.Building]||'#94a3b8';
+    return `<tr>
+      <td class="mono" style="color:#475569">${r['№']}</td>
+      <td class="mono">${r.Date}</td>
+      <td class="mono" style="color:#2563eb">${r['Log Number']}</td>
+      <td style="color:var(--text);font-weight:600"><span class="emp-av" style="background:${c}22;color:${c}">${ini2}</span>${r.Employee}</td>
+      <td><span class="dot" style="background:${bldC}"></span>${r.Building}</td>
+      <td class="mono" style="color:#475569;font-size:10px">${fmtRackItem(r)}</td>
+      <td class="mono">${r['LPs Reported']??'—'}</td>
+      <td class="mono">${r['LPs Counted']??'—'}</td>
+      <td class="mono" style="color:${(r['Unaccounted for']||0)>5?'#f59e0b':'#94a3b8'}">${r['Unaccounted for']??'—'}</td>
+      <td class="mono" style="color:${(r.Moved||0)>15?'#f59e0b':'#475569'}">${r.Moved??'—'}</td>
+      <td><span class="pill ${pillCls(acc??0)}">${acc!=null?acc.toFixed(1)+'%':'—'}</span></td>
+    </tr>`;
+  }).join('');
+  renderPag('logPageInfo','logPageCtrl',logPage,pages,total,'logGo');
+}
+function logGo(p){logPage=p;renderLogPage();}
+
+// ─── PAGINATION ──────────────────────────────────────────────────
+function renderPag(infoId,ctrlId,cur,pages,total,goFn) {
+  const ps=15, s=(cur-1)*ps+1, e=Math.min(cur*ps,total);
+  document.getElementById(infoId).textContent=`Showing ${s}–${e} of ${total}`;
+  let h=`<button class="pag-btn" onclick="${goFn}(${cur-1})" ${cur===1?'disabled':''}>←</button>`;
+  for(let p=1;p<=pages;p++){
+    if(p===1||p===pages||Math.abs(p-cur)<=1)h+=`<button class="pag-btn ${p===cur?'cur':''}" onclick="${goFn}(${p})">${p}</button>`;
+    else if(Math.abs(p-cur)===2)h+=`<span style="color:#475569;padding:0 3px">…</span>`;
+  }
+  h+=`<button class="pag-btn" onclick="${goFn}(${cur+1})" ${cur===pages?'disabled':''}>→</button>`;
+  document.getElementById(ctrlId).innerHTML=h;
+}
+
+// ─── UPLOAD ──────────────────────────────────────────────────────
+function handleDragOver(e) { e.preventDefault(); document.getElementById('dropZone').classList.add('drag'); }
+function handleDragLeave() { document.getElementById('dropZone').classList.remove('drag'); }
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag');
+  const file=e.dataTransfer.files[0];
+  if(file) handleFile(file);
+}
+
+function handleFile(file) {
+  if(!file||!file.name.match(/\.xlsx?$/i)) { toast('Please upload an .xlsx file',true); return; }
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try {
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      // Find sheet
+      let sheetName=wb.SheetNames.find(n=>n.toLowerCase().includes('stock')||n.toLowerCase().includes('log'));
+      if(!sheetName) sheetName=wb.SheetNames[0];
+      const ws=wb.Sheets[sheetName];
+      const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+
+      // Find header row
+      let hRow=-1;
+      for(let i=0;i<Math.min(10,raw.length);i++){
+        const r=raw[i]; if(r&&r.some&&r.some(c=>String(c||'').includes('Employee')||String(c||'').includes('Building'))){hRow=i;break;}
+      }
+      if(hRow<0){toast('Could not find header row in the file',true);return;}
+
+      const headers=raw[hRow].map(h=>String(h||'').trim());
+      const newRows=[];
+      for(let i=hRow+1;i<raw.length;i++){
+        const r=raw[i]; if(!r||r.every(c=>c==null||c===''))continue;
+        const obj={};
+        headers.forEach((h,j)=>{obj[h]=r[j]??null;});
+        // Normalize
+        if(!obj['Employee']||!obj['Building'])continue;
+        const nr={
+          '№': obj['№']||obj['#']||obj['No']||i-hRow,
+          'Date': obj['Date']?fmtDate(obj['Date']):'',
+          'Log Number': obj['Log Number']||obj['Log #']||'',
+          'Employee': String(obj['Employee']||'').trim(),
+          'Building': String(obj['Building']||'').trim(),
+          'Rack': obj['Rack']!=null?String(obj['Rack']):'',
+          'Item': obj['Item']!=null?String(obj['Item']):null,
+          'LPs Reported': parseNum(obj['LPs Reported']),
+          'LPs Counted': parseNum(obj['LPs Counted']),
+          'Unaccounted for': parseNum(obj['Unaccounted for']||obj['Unaccounted']),
+          'Moved': parseNum(obj['Moved']),
+          'Accuracy %': parseAccuracy(obj['Accuracy %']||obj['Accuracy']),
+        };
+        if(nr.Rack==='null'||nr.Rack==='undefined')nr.Rack=null;
+        if(nr.Item==='null'||nr.Item==='undefined')nr.Item=null;
+        newRows.push(nr);
+      }
+
+      if(!newRows.length){toast('No valid rows found in the file',true);return;}
+
+      // Replace or append
+      DATA=[...newRows];
+      populateFilters();
+      render();
+
+      // Log upload
+      uploadHistory.unshift({name:file.name,rows:newRows.length,time:new Date().toLocaleString(),ok:true});
+      renderUploadLog();
+      document.getElementById('uploadLog').style.display='block';
+      toast(`✓ Loaded ${newRows.length} records from ${file.name}`);
+    } catch(err) {
+      toast('Error reading file: '+err.message,true);
+      uploadHistory.unshift({name:file.name,rows:0,time:new Date().toLocaleString(),ok:false,err:err.message});
+      renderUploadLog();
+      document.getElementById('uploadLog').style.display='block';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function fmtDate(v) {
+  if(typeof v==='number') { const d=new Date((v-25569)*86400000); return d.toISOString().slice(0,10); }
+  if(v instanceof Date) return v.toISOString().slice(0,10);
+  return String(v).slice(0,10);
+}
+function parseNum(v) { if(v===null||v===''||v===undefined)return null; const n=parseFloat(v); return isNaN(n)?null:n; }
+function parseAccuracy(v) {
+  if(v===null||v===''||v===undefined)return null;
+  const n=parseFloat(v);
+  if(isNaN(n))return null;
+  return n>1?n:n*100; // handle decimal vs percent
+}
+
+function renderUploadLog() {
+  document.getElementById('uploadItems').innerHTML=uploadHistory.map(u=>`
+    <div class="upload-item">
+      <div class="upload-file-icon">📄</div>
+      <div class="upload-file-info">
+        <div class="upload-file-name">${u.name}</div>
+        <div class="upload-file-meta">${u.time}</div>
+      </div>
+      <div class="upload-file-status ${u.ok?'status-ok':'status-err'}">${u.ok?'✓ '+u.rows+' records loaded':'✗ '+u.err}</div>
+    </div>`).join('');
+}
+
+// ─── INIT FILTERS ────────────────────────────────────────────────
+function populateFilters() {
+  const emps=[...new Set(DATA.map(r=>r.Employee.trim()))].sort();
+  const blds=[...new Set(DATA.map(r=>r.Building))].sort();
+  const dates=[...new Set(DATA.map(r=>r.Date))].sort();
+
+  ['rackEmpSel','logEmpSel'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.innerHTML='<option value="">All Employees</option>'+emps.map(e=>`<option>${e}</option>`).join('');
+  });
+  ['logBldSel'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.innerHTML='<option value="">All Buildings</option>'+blds.map(b=>`<option>${b}</option>`).join('');
+  });
+  const dSel=document.getElementById('logDateSel');
+  dSel.innerHTML='<option value="">All Dates</option>'+dates.map(d=>`<option>${d}</option>`).join('');
+}
+
+// ─── BOOT ────────────────────────────────────────────────────────
+populateFilters();
+render();
+renderRacks();
+renderLog();
+</script>
+</body>
+</html>
